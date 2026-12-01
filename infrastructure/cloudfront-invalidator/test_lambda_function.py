@@ -1,7 +1,25 @@
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
+from botocore.session import get_session
+from botocore.validate import validate_parameters
+
 import lambda_function
+
+
+class RuntimeConfigurationTests(unittest.TestCase):
+    def test_runtime_update_targets_only_this_function(self):
+        config = json.loads(Path(__file__).with_name("runtime-config.json").read_text())
+        shape = get_session().get_service_model("lambda").operation_model(
+            "UpdateFunctionConfiguration"
+        ).input_shape
+        validate_parameters(config, shape)
+        self.assertEqual(config, {
+            "FunctionName": "invalidateCloudFrontCache-cyberscavengerhunt-com",
+            "Runtime": "python3.13",
+        })
 
 
 class CloudFrontInvalidationTests(unittest.TestCase):

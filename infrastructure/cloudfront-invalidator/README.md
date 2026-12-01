@@ -8,6 +8,38 @@ The website build pipeline does **not** deploy this Lambda. Updating these files
 does not change the running function; Lambda deployment and its configuration
 must be handled separately.
 
+## Runtime configuration
+
+[`runtime-config.json`](./runtime-config.json) records the AWS Lambda
+`UpdateFunctionConfiguration` input for this function's `$LATEST` runtime.
+The change to Python 3.13 has already been applied in AWS. Committing or
+merging this file does not apply it automatically.
+
+To check the deployed runtime without changing it:
+
+```sh
+aws lambda get-function-configuration --region us-east-1 \
+  --function-name invalidateCloudFrontCache-cyberscavengerhunt-com \
+  --query '{FunctionName:FunctionName,Runtime:Runtime,LastUpdateStatus:LastUpdateStatus}'
+```
+
+To apply the recorded runtime configuration intentionally, first check that
+`aws sts get-caller-identity` identifies the intended AWS account. From the
+repository root, run:
+
+```sh
+aws lambda update-function-configuration --region us-east-1 \
+  --cli-input-json file://infrastructure/cloudfront-invalidator/runtime-config.json \
+  --query '{FunctionName:FunctionName,Runtime:Runtime,LastUpdateStatus:LastUpdateStatus}'
+aws lambda wait function-updated-v2 --region us-east-1 \
+  --function-name invalidateCloudFrontCache-cyberscavengerhunt-com
+```
+
+This updates `$LATEST` immediately and does not change existing published
+versions. Audit any direct callers before deleting a published version.
+
+## Existing website pipeline
+
 The existing website pipeline watches the repository's `master` branch,
 builds the site, deploys it to S3, and then invokes this Lambda. Its
 [`buildspec.yml`](../../buildspec.yml) currently deletes every object in the
